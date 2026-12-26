@@ -11,6 +11,11 @@ property :content, String
 property :template_source, String
 property :variables, Hash, default: {}
 
+property :validate_profile, [true, false], default: false
+property :replace_existing, [true, false], default: true
+property :backup, [Integer, FalseClass], default: 5, callbacks: { 'must be false or non-negative' => ->(value) { value == false || value >= 0 } }
+property :file_mode, String, default: '0644', regex: /\A0?[0-7]{3}\z/
+
 action_class do
   def profile_path
     filename = new_resource.profile_name
@@ -46,7 +51,16 @@ action :add do
     source new_resource.source_filename if new_resource.source_filename
     owner 'root'
     group 'root'
-    mode '0644'
+    mode new_resource.file_mode
+    backup new_resource.backup
+    sensitive new_resource.sensitive
+    action :create_if_missing unless new_resource.replace_existing
+    if new_resource.validate_profile
+      verify do |candidate|
+        shell_out!('apparmor_parser', '--skip-kernel-load', '--skip-cache', candidate)
+        true
+      end
+    end
     notifies :reload, 'service[apparmor]', :immediately
   end
 
@@ -58,6 +72,8 @@ end
 
 action :remove do
   file profile_path do
+    backup new_resource.backup
+    sensitive new_resource.sensitive
     action :delete
     notifies :reload, 'service[apparmor]', :immediately
     notifies :run, 'execute[aa-remove-unknown]', :immediately
