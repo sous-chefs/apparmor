@@ -6,8 +6,42 @@ unified_mode true
 property :source_cookbook, String
 property :source_filename, String
 
+property :profile_name, String, default: lazy { name }
+property :content, String
+property :template_source, String
+property :variables, Hash, default: {}
+
+action_class do
+  def profile_path
+    filename = new_resource.profile_name
+    if filename.empty? || filename.match?(/[[:cntrl:]]/) || filename.split('/', -1).any? { |part| ['', '.', '..'].include?(part) }
+      raise ArgumentError, 'profile_name must be a relative path without empty, . or .. components'
+    end
+
+    "/etc/apparmor.d/#{filename}"
+  end
+
+  def profile_resource
+    if new_resource.content
+      raise ArgumentError, 'content cannot be combined with a source' if new_resource.source_cookbook || new_resource.source_filename || new_resource.template_source
+    end
+    raise ArgumentError, 'variables require template_source' unless new_resource.template_source || new_resource.variables.empty?
+    raise ArgumentError, 'template_source conflicts with source_filename' if new_resource.template_source && new_resource.source_filename
+
+    return :file if new_resource.content
+    return :template if new_resource.template_source
+
+    :cookbook_file
+  end
+end
+
 action :add do
-  cookbook_file "/etc/apparmor.d/#{new_resource.name}" do
+  declare_resource(profile_resource, profile_path) do
+    content new_resource.content if new_resource.content
+    if new_resource.template_source
+      source new_resource.template_source
+      variables new_resource.variables
+    end
     cookbook new_resource.source_cookbook if new_resource.source_cookbook
     source new_resource.source_filename if new_resource.source_filename
     owner 'root'
@@ -23,7 +57,7 @@ action :add do
 end
 
 action :remove do
-  file "/etc/apparmor.d/#{new_resource.name}" do
+  file profile_path do
     action :delete
     notifies :reload, 'service[apparmor]', :immediately
     notifies :run, 'execute[aa-remove-unknown]', :immediately
