@@ -2,6 +2,13 @@
 
 This file is used to list changes made in each version of the apparmor cookbook.
 
+## [5.1.0](https://github.com/sous-chefs/apparmor/compare/v5.0.1...v5.1.0) (2026-12-26)
+
+
+### Features
+
+* support inline and templated AppArmor profiles ([#178](https://github.com/sous-chefs/apparmor/issues/178)) ([7666398](https://github.com/sous-chefs/apparmor/commit/76663983afbec77db999ca1beb54a8c0502d46b3))
+
 ## [5.0.1](https://github.com/sous-chefs/apparmor/compare/apparmor-v5.0.0...apparmor-v5.0.1) (2026-10-10)
 
 
