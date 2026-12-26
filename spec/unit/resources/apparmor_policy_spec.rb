@@ -125,4 +125,57 @@ describe 'apparmor_policy' do
 
     it { expect { chef_run }.to raise_error(ArgumentError, /content/) }
   end
+
+  context 'protected profiles' do
+    recipe do
+      apparmor_policy 'private' do
+        template_source 'private.erb'
+        validate_profile true
+        file_mode '0600'
+        backup false
+        sensitive true
+        replace_existing false
+      end
+    end
+
+    it do
+      is_expected.to create_template_if_missing('/etc/apparmor.d/private').with(
+        mode: '0600', backup: false, sensitive: true
+      )
+    end
+
+    it 'checks the staged file without loading it into the kernel' do
+      resource = chef_run.template('/etc/apparmor.d/private')
+      candidate = '/tmp/staged "private" profile'
+      expect(resource).to receive(:shell_out!).with('apparmor_parser', '--skip-kernel-load', '--skip-cache', candidate)
+      expect(resource.verify.fetch(0).verify(candidate)).to be(true)
+    end
+
+    it 'propagates parser failures' do
+      resource = chef_run.template('/etc/apparmor.d/private')
+      allow(resource).to receive(:shell_out!).and_raise('parser failed')
+      expect { resource.verify.fetch(0).verify('/tmp/profile') }.to raise_error('parser failed')
+    end
+  end
+
+  context 'ordinary cookbook profile' do
+    recipe do
+      apparmor_policy 'ordinary'
+    end
+
+    it { expect(chef_run.cookbook_file('/etc/apparmor.d/ordinary').verify).to be_empty }
+    it { is_expected.to create_cookbook_file('/etc/apparmor.d/ordinary').with(backup: 5, sensitive: false) }
+  end
+
+  context 'private profile removal' do
+    recipe do
+      apparmor_policy 'private' do
+        sensitive true
+        backup 2
+        action :remove
+      end
+    end
+
+    it { is_expected.to delete_file('/etc/apparmor.d/private').with(backup: 2, sensitive: true) }
+  end
 end

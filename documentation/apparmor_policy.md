@@ -22,8 +22,27 @@ Adds or removes AppArmor policy files.
 | `content` | String | unset | Inline policy. Omit all source properties. |
 | `template_source` | String | unset | ERB template from the calling cookbook or `source_cookbook`. Omit `source_filename`. |
 | `variables` | Hash | `{}` | Values available to the ERB template as instance variables. |
+| `validate_profile` | Boolean | `false` | Check a staged complete profile with `apparmor_parser` before installing. Leave off for include fragments. |
+| `replace_existing` | Boolean | `true` | Set to false to create only missing files and leave existing content and metadata alone. |
+| `file_mode` | String | `0644` | Octal permissions for installed root-owned files. |
+| `backup` | Integer or false | `5` | Number of Chef backups for updates and removal. Set false to disable. |
+| `sensitive` | Boolean | `false` | Suppress Chef file diffs, including on removal. Set backup separately. |
 
 ## Examples
+
+### Validate before installation
+
+```ruby
+apparmor_policy 'usr.bin.worker' do
+  validate_profile true
+  file_mode '0600'
+  sensitive true
+  backup false
+end
+```
+
+Install AppArmor first. The [parser](https://manpages.debian.org/bookworm/apparmor/apparmor_parser.8.en.html) checks the candidate without loading it or using its cache.
+
 
 ### Render a profile from a template
 
